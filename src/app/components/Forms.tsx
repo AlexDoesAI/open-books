@@ -117,6 +117,7 @@ export function AccountForm() {
         <option value="savings">Savings</option>
         <option value="credit_card">Credit card</option>
         <option value="cash">Cash</option>
+        <option value="trade_credit">Trade credit (not money)</option>
         <option value="other">Other</option>
       </select>
       <button type="submit" disabled={pending}>Add account</button>

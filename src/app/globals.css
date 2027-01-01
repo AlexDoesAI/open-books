@@ -79,6 +79,14 @@ h2 { font-size: 1.1rem; margin: 0 0 12px; }
   padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .brand { font-weight: 700; font-size: 1.1rem; color: var(--text); text-decoration: none; }
+.business-picker { position: relative; }
+.business-picker summary { cursor: pointer; font-weight: 600; }
+.business-picker ul {
+  position: absolute; z-index: 10; margin: 6px 0 0; padding: 6px; list-style: none; min-width: 200px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.business-picker a { display: block; padding: 8px 10px; color: var(--text); text-decoration: none; border-radius: 6px; }
+.business-picker a:hover, .business-picker a[aria-current] { background: var(--surface-2); }
 .topbar nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .topbar nav a { color: var(--text-2); text-decoration: none; }
 .topbar nav a:hover { color: var(--text); text-decoration: underline; }

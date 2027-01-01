@@ -1,4 +1,5 @@
-import { CATEGORIES, type Category } from "./categories";
+import type { AccountCategoryTotal } from "./books";
+import { CATEGORIES, getCategory, type Category } from "./categories";
 
 /**
  * Turns per-category totals into the shape of Schedule C, plus an estimate of
@@ -146,6 +147,46 @@ export function buildScheduleC(totals: Map<string, number>, year: number): Sched
     nonPl: byKind("non_pl", 1),
     uncategorizedCents: total("uncategorized"),
     seTax: estimateSelfEmploymentTax(netProfitCents, year),
+  };
+}
+
+export interface MoneyRow extends AccountCategoryTotal {
+  categoryName: string;
+  kind: Category["kind"];
+}
+
+export interface MoneySummary {
+  /** Real money that moved, leaving out transfers between the business's own accounts. */
+  cash: { inCents: number; outCents: number };
+  /** Trade credit received and used: counts for tax like money, but never reaches the bank. */
+  tradeCredit: { inCents: number; outCents: number };
+  /** Schedule C line 7, line 28, and line 31 for just these dates. Trade credit is included. */
+  incomeCents: number;
+  deductibleCents: number;
+  profitCents: number;
+  rows: MoneyRow[];
+}
+
+/** "What came in, what went out" for any stretch of dates. */
+export function buildMoneySummary(totals: AccountCategoryTotal[], year: number): MoneySummary {
+  const cash = { inCents: 0, outCents: 0 };
+  const tradeCredit = { inCents: 0, outCents: 0 };
+  const byCategory = new Map<string, number>();
+  for (const t of totals) {
+    byCategory.set(t.categoryId, (byCategory.get(t.categoryId) ?? 0) + t.inCents - t.outCents);
+    if (t.categoryId === "transfer") continue;
+    const side = t.accountType === "trade_credit" ? tradeCredit : cash;
+    side.inCents += t.inCents;
+    side.outCents += t.outCents;
+  }
+  const c = buildScheduleC(byCategory, year);
+  return {
+    cash,
+    tradeCredit,
+    incomeCents: c.grossIncomeCents,
+    deductibleCents: c.totalExpensesCents,
+    profitCents: c.netProfitCents,
+    rows: totals.map((t) => ({ ...t, categoryName: getCategory(t.categoryId).name, kind: getCategory(t.categoryId).kind })),
   };
 }
 

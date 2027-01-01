@@ -4,9 +4,27 @@ import { categorize, defaultClassifiers, REVIEW_THRESHOLD, type MatchType, type 
 import { merchantKey, normalizeDescription } from "./categorize/normalize";
 import type { ImportedRow } from "./csv";
 import type { Db } from "./db";
+import { InputError } from "./errors";
 
-export const ACCOUNT_TYPES = ["checking", "savings", "credit_card", "cash", "other"] as const;
+/** "trade_credit" holds value that is not money, such as store or room credit received for work (barter). */
+export const ACCOUNT_TYPES = ["checking", "savings", "credit_card", "cash", "trade_credit", "other"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+export interface Business {
+  id: number;
+  name: string;
+  entityType: string;
+}
+
+/** What went in and out of one account in one category, over some dates. */
+export interface AccountCategoryTotal {
+  accountId: number | null;
+  accountName: string | null;
+  accountType: AccountType | null;
+  categoryId: string;
+  inCents: number;
+  outCents: number;
+}
 
 export interface Account {
   id: number;
@@ -82,8 +100,44 @@ export class Books {
     });
   }
 
+  static listBusinesses(db: Db): Promise<Business[]> {
+    return db.query<Business>(`SELECT id, name, entity_type AS "entityType" FROM businesses ORDER BY id`);
+  }
+
+  /** The books of one business, or null if there is no such business. */
+  static async forBusiness(db: Db, id: number): Promise<Books | null> {
+    const row = await db.one("SELECT id FROM businesses WHERE id = $1", [id]);
+    return row ? new Books(db, id) : null;
+  }
+
+  static async createBusiness(db: Db, input: { name: string; entityType?: string }): Promise<number> {
+    const name = input.name.trim();
+    if (!name) throw new InputError("Name the business");
+    return db.transaction(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(727275)");
+      if (await tx.one("SELECT id FROM businesses WHERE lower(name) = lower($1)", [name])) throw new InputError("There is already a business with that name");
+      const row = await tx.one<{ id: number }>("INSERT INTO businesses (name, entity_type) VALUES ($1, $2) RETURNING id", [name, input.entityType || "sole_prop"]);
+      return row!.id;
+    });
+  }
+
+  /** Removes a business that has nothing recorded in it. Books with anything in them are never deleted whole. */
+  async deleteEmptyBusiness(): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const used = await tx.one<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM transactions WHERE business_id = $1) + (SELECT COUNT(*) FROM open_items WHERE business_id = $1)
+              + (SELECT COUNT(*) FROM receipts WHERE business_id = $1) + (SELECT COUNT(*) FROM events WHERE business_id = $1)
+              + (SELECT COUNT(*) FROM metric_entries WHERE business_id = $1) + (SELECT COUNT(*) FROM sync_sources WHERE business_id = $1)
+              + (SELECT COUNT(*) FROM integrations WHERE business_id = $1) + (SELECT COUNT(*) FROM tracked_links WHERE business_id = $1) AS n`,
+        [this.businessId],
+      );
+      if (used!.n > 0) throw new InputError("That business still has records in it. Remove them first.");
+      await tx.query("DELETE FROM businesses WHERE id = $1", [this.businessId]);
+    });
+  }
+
   /** Runs `fn` with a Books bound to a single database transaction. */
-  private inTransaction<T>(fn: (books: Books) => Promise<T>): Promise<T> {
+  inTransaction<T>(fn: (books: Books) => Promise<T>): Promise<T> {
     return this.db.transaction((tx) => fn(new Books(tx, this.businessId)));
   }
 
@@ -94,7 +148,7 @@ export class Books {
   }
 
   async createAccount(name: string, type: AccountType): Promise<number> {
-    if (!ACCOUNT_TYPES.includes(type)) throw new Error("Unknown account type");
+    if (!ACCOUNT_TYPES.includes(type)) throw new InputError("Unknown account type");
     const row = await this.db.one<{ id: number }>("INSERT INTO accounts (business_id, name, type) VALUES ($1, $2, $3) RETURNING id", [this.businessId, name.trim(), type]);
     return row!.id;
   }
@@ -102,7 +156,7 @@ export class Books {
   private async assertAccount(accountId: number | null | undefined): Promise<number | null> {
     if (accountId == null) return null;
     const row = await this.db.one("SELECT id FROM accounts WHERE id = $1 AND business_id = $2", [accountId, this.businessId]);
-    if (!row) throw new Error("Account not found");
+    if (!row) throw new InputError("Account not found");
     return accountId;
   }
 
@@ -117,7 +171,7 @@ export class Books {
 
   /** Creates (or updates) a rule and applies it to every transaction the user has not categorized by hand. */
   async createRule(input: { pattern: string; categoryId: string; matchType?: MatchType; direction?: UserRule["direction"] }): Promise<number> {
-    if (!isCategoryId(input.categoryId)) throw new Error("Unknown category");
+    if (!isCategoryId(input.categoryId)) throw new InputError("Unknown category");
     const pattern = normalizeDescription(input.pattern);
     if (!pattern) throw new Error("Pattern is empty");
     const matchType = input.matchType ?? "contains";
@@ -214,7 +268,7 @@ export class Books {
     const description = input.description.trim();
     let s: Pick<Suggestion, "categoryId" | "confidence" | "reason" | "ruleId"> & { source: Transaction["categorySource"] };
     if (input.categoryId && input.categoryId !== "uncategorized") {
-      if (!isCategoryId(input.categoryId)) throw new Error("Unknown category");
+      if (!isCategoryId(input.categoryId)) throw new InputError("Unknown category");
       s = { categoryId: input.categoryId, source: "user", confidence: 1, reason: "Set by you" };
     } else {
       s = categorize({ description, amountCents: input.amountCents }, defaultClassifiers(rules ?? (await this.listRules())));
@@ -264,9 +318,9 @@ export class Books {
    * merchant so future and existing matching transactions follow it.
    */
   async setCategory(id: number, categoryId: string, opts: { remember?: boolean } = {}): Promise<{ ruleId?: number }> {
-    if (!isCategoryId(categoryId)) throw new Error("Unknown category");
+    if (!isCategoryId(categoryId)) throw new InputError("Unknown category");
     const tx = await this.getTransaction(id);
-    if (!tx) throw new Error("Transaction not found");
+    if (!tx) throw new InputError("Transaction not found");
     await this.db.query(
       "UPDATE transactions SET category_id = $1, category_source = 'user', confidence = 1, reason = 'Set by you', rule_id = NULL, needs_review = false, updated_at = now() WHERE id = $2 AND business_id = $3",
       [categoryId, id, this.businessId],
@@ -302,6 +356,24 @@ export class Books {
       [this.businessId, `${year}-01-01`, `${year + 1}-01-01`],
     );
     return new Map(rows.map((r) => [r.category_id, r.total]));
+  }
+
+  /** Money in and out between two dates (inclusive), split by account and category. */
+  accountCategoryTotals(from: string, to: string): Promise<AccountCategoryTotal[]> {
+    return this.db.query<AccountCategoryTotal>(
+      `SELECT t.account_id AS "accountId", a.name AS "accountName", a.type AS "accountType", t.category_id AS "categoryId",
+              COALESCE(SUM(t.amount_cents) FILTER (WHERE t.amount_cents > 0), 0)::bigint AS "inCents",
+              COALESCE(-SUM(t.amount_cents) FILTER (WHERE t.amount_cents < 0), 0)::bigint AS "outCents"
+       FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
+       WHERE t.business_id = $1 AND t.date >= $2 AND t.date <= $3
+       GROUP BY 1, 2, 3, 4 ORDER BY 1, 4`,
+      [this.businessId, from, to],
+    );
+  }
+
+  /** Everything ever recorded in one account, summed. For trade credit, what is left to use. */
+  async accountBalance(accountId: number): Promise<number> {
+    return (await this.db.one<{ n: number }>("SELECT COALESCE(SUM(amount_cents), 0)::bigint AS n FROM transactions WHERE business_id = $1 AND account_id = $2", [this.businessId, accountId]))!.n;
   }
 
   async reviewCount(): Promise<number> {
