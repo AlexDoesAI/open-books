@@ -7,6 +7,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 import { DELETE as deleteBusiness } from "@/app/api/v1/businesses/[id]/route";
 import { GET as listBusinesses, POST as createBusiness } from "@/app/api/v1/businesses/route";
 import { GET as listAccounts, POST as createAccount } from "@/app/api/v1/businesses/[id]/accounts/route";
+import { DELETE as deleteAccount } from "@/app/api/v1/businesses/[id]/accounts/[accountId]/route";
 import { POST as payItem } from "@/app/api/v1/businesses/[id]/owed/[itemId]/payments/route";
 import { GET as listOwed, POST as addOwed } from "@/app/api/v1/businesses/[id]/owed/route";
 import { GET as getReport } from "@/app/api/v1/businesses/[id]/report/route";
@@ -147,6 +148,16 @@ describe("owed API", () => {
     expect((await call(listOwed, { id })).body.items[0].leftCents).toBe(20_000);
   });
 
+  it("only takes a category on the right side of the profit", async () => {
+    const add = async (direction: string) => (await call(addOwed, { id }, { body: { direction, party: "Someone", amountCents: 10_000 } })).body.item.id;
+    const pay = (itemId: number, categoryId: string) => call(payItem, { id, itemId }, { body: { date: "2026-03-20", categoryId, accountId: bank, amountCents: 100 } });
+    const [owe, owed] = [await add("owe"), await add("owed")];
+    for (const bad of ["gross_receipts", "other_income", "owner_draw", "transfer", "uncategorized"]) expect((await pay(owe, bad)).status, bad).toBe(400);
+    for (const bad of ["software", "returns_allowances", "owner_contribution", "transfer", "uncategorized"]) expect((await pay(owed, bad)).status, bad).toBe(400);
+    for (const good of ["software", "cogs_purchases", "returns_allowances", "income_tax_payment"]) expect((await pay(owe, good)).status, good).toBe(200);
+    for (const good of ["gross_receipts", "other_income"]) expect((await pay(owed, good)).status, good).toBe(200);
+  });
+
   it("records money in when someone pays the business", async () => {
     const item = (await call(addOwed, { id }, { body: { direction: "owed", party: "Client", amountCents: 10_000 } })).body.item;
     const paid = await call(payItem, { id, itemId: item.id }, { body: { date: "2026-03-20", categoryId: "gross_receipts", accountId: bank } });
@@ -155,6 +166,25 @@ describe("owed API", () => {
 });
 
 describe("businesses API", () => {
+  it("is not fooled by records that are not transactions", async () => {
+    const db = await getDb();
+    for (const accountId of [bank, credit]) await call(deleteAccount, { id, accountId }, { method: "DELETE" });
+    const inserts: Record<string, string> = {
+      rules: "INSERT INTO rules (business_id, pattern, category_id) VALUES ($1, 'X', 'software')",
+      custom_metrics: "INSERT INTO custom_metrics (business_id, key, name) VALUES ($1, 'k', 'K')",
+      ai_conversations: "INSERT INTO ai_conversations (business_id, provider, model) VALUES ($1, 'p', 'm')",
+      ai_documents: "INSERT INTO ai_documents (business_id, source_type, source_id, title, content, content_hash) VALUES ($1, 'rule', '1', 't', 'c', 'h')",
+    };
+    for (const [table, sql] of Object.entries(inserts)) {
+      await db.query(sql, [id]);
+      const res = await call(deleteBusiness, { id }, { method: "DELETE" });
+      expect(res.status, table).toBe(400);
+      expect(res.body.error).toContain(table.replace(/_/g, " "));
+      await db.query(`DELETE FROM ${table} WHERE business_id = $1`, [id]);
+    }
+    expect((await call(deleteBusiness, { id }, { method: "DELETE" })).status).toBe(200);
+  });
+
   it("refuses a second business with the same name", async () => {
     const name = `Twice ${Date.now()}`;
     expect((await call(createBusiness, {}, { body: { name } })).status).toBe(200);
@@ -164,7 +194,10 @@ describe("businesses API", () => {
   it("only deletes a business with nothing in it", async () => {
     const tx = (await call(addTx, { id }, { body: entry() })).body.transaction;
     expect((await call(deleteBusiness, { id }, { method: "DELETE" })).status).toBe(400);
+    expect((await call(deleteAccount, { id, accountId: bank }, { method: "DELETE" })).status).toBe(400);
     await call(deleteTx, { id, txId: tx.id }, { method: "DELETE" });
+    expect((await call(deleteBusiness, { id }, { method: "DELETE" })).body.error).toContain("accounts");
+    for (const accountId of [bank, credit]) expect((await call(deleteAccount, { id, accountId }, { method: "DELETE" })).status).toBe(200);
     expect((await call(deleteBusiness, { id }, { method: "DELETE" })).status).toBe(200);
     expect(await Books.forBusiness(await getDb(), id)).toBeNull();
   });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PeriodDetail, TimelineData } from "@/lib/activity";
 import { eventKindLabel, formatDay } from "@/lib/timeline";
+import { useBusinessId } from "./ForBusiness";
 
 type Detail = Omit<PeriodDetail, "transactions"> & { transactions: (PeriodDetail["transactions"][number] & { categoryName: string })[] };
 
@@ -73,13 +74,14 @@ export function TimelineExplorer({ data, initialFocus }: { data: TimelineData; i
     [data.buckets],
   );
 
+  const businessId = useBusinessId();
   useEffect(() => {
     if (selected === null) return;
     const b = data.buckets[selected];
     if (!b) return;
     const ctrl = new AbortController();
     setLoading(true);
-    fetch(`/api/period?from=${b.start}&to=${b.end}`, { signal: ctrl.signal })
+    fetch(`/api/period?business=${businessId}&from=${b.start}&to=${b.end}`, { signal: ctrl.signal })
       .then((r) => r.json())
       .then((d: Detail) => {
         setDetail(d);
@@ -87,7 +89,7 @@ export function TimelineExplorer({ data, initialFocus }: { data: TimelineData; i
       })
       .catch(() => {});
     return () => ctrl.abort();
-  }, [selected, data.buckets]);
+  }, [selected, data.buckets, businessId]);
 
   const pick = (clientX: number) => {
     const rect = wrap.current!.getBoundingClientRect();

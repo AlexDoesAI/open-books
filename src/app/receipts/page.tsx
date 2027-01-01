@@ -4,6 +4,7 @@ import { Receipts, type MatchCandidate, type Receipt, type ReceiptStatus } from 
 import { getBooks } from "@/lib/server";
 import { deleteReceiptAction, ignoreReceiptAction, linkReceiptAction, receiptToTransactionAction, unlinkReceiptAction, updateReceiptAction } from "../integrations/actions";
 import { ReceiptUploadForm } from "../integrations/IntegrationForms";
+import { BusinessField, ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const pageCount = Math.max(1, Math.ceil(list.total / perPage));
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Receipts</h1>
@@ -123,6 +124,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                     <span className="inline-form">
                       <strong className="num">{money(t.amountCents)}</strong>
                       <form action={unlinkReceiptAction}>
+                        <BusinessField />
                         <input type="hidden" name="id" value={r.id} />
                         <button type="submit" className="link">Unlink</button>
                       </form>
@@ -143,6 +145,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                             <span className="inline-form">
                               <strong className="num">{money(c.amountCents)}</strong>
                               <form action={linkReceiptAction}>
+                                <BusinessField />
                                 <input type="hidden" name="id" value={r.id} />
                                 <input type="hidden" name="transactionId" value={c.id} />
                                 <button type="submit" className="secondary">This one</button>
@@ -158,6 +161,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                       <details>
                         <summary>Fix the details</summary>
                         <form action={updateReceiptAction} className="inline-form" style={{ marginTop: 6 }}>
+                          <BusinessField />
                           <input type="hidden" name="id" value={r.id} />
                           <input name="vendor" defaultValue={r.vendor} placeholder="Paid to" aria-label="Paid to" />
                           <input name="amount" defaultValue={r.amountCents !== null ? (r.amountCents / 100).toFixed(2) : ""} placeholder="Amount" aria-label="Amount" inputMode="decimal" style={{ width: 110 }} />
@@ -169,6 +173,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                         <details>
                           <summary>Record as a new expense</summary>
                           <form action={receiptToTransactionAction} className="inline-form" style={{ marginTop: 6 }}>
+                            <BusinessField />
                             <input type="hidden" name="id" value={r.id} />
                             <select name="accountId" aria-label="Paid from">
                               {accounts.map((a) => (
@@ -187,12 +192,14 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                 <div className="tx-actions">
                   {r.status !== "matched" && (
                     <form action={ignoreReceiptAction}>
+                      <BusinessField />
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="ignored" value={r.status === "ignored" ? "0" : "1"} />
                       <button type="submit" className="link">{r.status === "ignored" ? "Restore" : "Not a business expense"}</button>
                     </form>
                   )}
                   <form action={deleteReceiptAction}>
+                    <BusinessField />
                     <input type="hidden" name="id" value={r.id} />
                     <button type="submit" className="danger">Delete</button>
                   </form>
@@ -210,6 +217,6 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
           </p>
         )}
       </div>
-    </>
+    </ForBusiness>
   );
 }

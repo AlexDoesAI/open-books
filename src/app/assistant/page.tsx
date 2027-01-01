@@ -2,16 +2,17 @@ import Link from "next/link";
 import { getAi } from "@/lib/ai/server";
 import { AssistantChat } from "../components/AssistantChat";
 import { deleteConversationAction } from "./actions";
+import { BusinessField, ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const params = await searchParams;
-  const { assistant, services } = await getAi();
+  const { assistant, services, books } = await getAi();
 
   if (!assistant) {
     return (
-      <>
+      <ForBusiness id={books.businessId}>
         <div className="page-head">
           <div>
             <h1>Assistant</h1>
@@ -21,7 +22,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         <div className="banner">
           {services.reason} <Link href="/assistant/setup">See how to set it up.</Link>
         </div>
-      </>
+      </ForBusiness>
     );
   }
 
@@ -33,7 +34,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const providerLabel = p.id === "anthropic" ? `Claude (${p.model}) with your API key` : `${p.model} running locally in Ollama`;
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Assistant</h1>
@@ -42,6 +43,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         <div className="actions">
           {current && (
             <form action={deleteConversationAction}>
+              <BusinessField />
               <input type="hidden" name="id" value={current} />
               <button type="submit" className="danger">Delete this conversation</button>
             </form>
@@ -50,6 +52,6 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
       <AssistantChat key={current ?? "new"} conversationId={current} initialMessages={messages} conversations={conversations} providerLabel={providerLabel} />
-    </>
+    </ForBusiness>
   );
 }

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode, googleConfig, redirectUri, type GoogleTokens } from "@/lib/integrations/google";
 import { Integrations } from "@/lib/integrations/store";
-import { getBooks } from "@/lib/server";
+import { getBooksFor } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   };
   const cfg = googleConfig();
   if (!cfg) return back({ error: "google-not-configured" });
-  const [state, features = ""] = (request.cookies.get("ob_google_oauth")?.value ?? "").split(".");
+  const [state, features = "", businessId] = (request.cookies.get("ob_google_oauth")?.value ?? "").split(".");
   if (!state || url.searchParams.get("state") !== state) return back({ error: "google-state" });
   const denied = url.searchParams.get("error");
   if (denied) return back({ error: denied === "access_denied" ? "google-denied" : "google-failed" });
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const granted = await exchangeCode(cfg, code, redirectUri(url.origin));
-    const books = await getBooks();
+    const books = await getBooksFor(businessId);
     const integrations = new Integrations(books.db, books.businessId);
     const previous = await integrations.credentials<GoogleTokens>("google");
     const tokens: GoogleTokens = { ...granted.tokens, refreshToken: granted.tokens.refreshToken || previous?.refreshToken || "" };

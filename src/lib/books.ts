@@ -121,17 +121,23 @@ export class Books {
     });
   }
 
-  /** Removes a business that has nothing recorded in it. Books with anything in them are never deleted whole. */
+  /**
+   * Removes a business with nothing in it at all. Every table that points at
+   * businesses would be wiped along with it, so the database is asked which
+   * tables those are and each must be empty.
+   */
   async deleteEmptyBusiness(): Promise<void> {
     await this.db.transaction(async (tx) => {
-      const used = await tx.one<{ n: number }>(
-        `SELECT (SELECT COUNT(*) FROM transactions WHERE business_id = $1) + (SELECT COUNT(*) FROM open_items WHERE business_id = $1)
-              + (SELECT COUNT(*) FROM receipts WHERE business_id = $1) + (SELECT COUNT(*) FROM events WHERE business_id = $1)
-              + (SELECT COUNT(*) FROM metric_entries WHERE business_id = $1) + (SELECT COUNT(*) FROM sync_sources WHERE business_id = $1)
-              + (SELECT COUNT(*) FROM integrations WHERE business_id = $1) + (SELECT COUNT(*) FROM tracked_links WHERE business_id = $1) AS n`,
-        [this.businessId],
+      // Nothing can be added to the business while it is being checked.
+      await tx.query("SELECT id FROM businesses WHERE id = $1 FOR UPDATE", [this.businessId]);
+      const tables = await tx.query<{ name: string }>(
+        "SELECT DISTINCT conrelid::regclass::text AS name FROM pg_constraint WHERE contype = 'f' AND confrelid = 'businesses'::regclass ORDER BY 1",
       );
-      if (used!.n > 0) throw new InputError("That business still has records in it. Remove them first.");
+      const used: string[] = [];
+      for (const { name } of tables) {
+        if (await tx.one(`SELECT 1 FROM ${name} WHERE business_id = $1 LIMIT 1`, [this.businessId])) used.push(name.replace(/_/g, " "));
+      }
+      if (used.length) throw new InputError(`That business still has records in it (${used.join(", ")}). Remove them first.`);
       await tx.query("DELETE FROM businesses WHERE id = $1", [this.businessId]);
     });
   }
@@ -151,6 +157,21 @@ export class Books {
     if (!ACCOUNT_TYPES.includes(type)) throw new InputError("Unknown account type");
     const row = await this.db.one<{ id: number }>("INSERT INTO accounts (business_id, name, type) VALUES ($1, $2, $3) RETURNING id", [this.businessId, name.trim(), type]);
     return row!.id;
+  }
+
+  /** Removes an account nothing was ever recorded in. */
+  async deleteAccount(id: number): Promise<void> {
+    await this.assertAccount(id);
+    await this.db.transaction(async (tx) => {
+      await tx.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [id]);
+      const used = await tx.one(
+        `SELECT 1 FROM transactions WHERE account_id = $1
+         UNION ALL SELECT 1 FROM sync_sources WHERE business_id = $2 AND config->>'accountId' = $1::int::text LIMIT 1`,
+        [id, this.businessId],
+      );
+      if (used) throw new InputError("That account is in use, so it cannot be removed");
+      await tx.query("DELETE FROM accounts WHERE id = $1 AND business_id = $2", [id, this.businessId]);
+    });
   }
 
   private async assertAccount(accountId: number | null | undefined): Promise<number | null> {

@@ -7,6 +7,7 @@ import { getBooks } from "@/lib/server";
 import { Activity } from "@/lib/activity";
 import { TimelineExplorer } from "./components/TimelineExplorer";
 import { YearPicker } from "./components/YearPicker";
+import { ForBusiness } from "./components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   if (years.length === 0) {
     return (
-      <>
+      <ForBusiness id={books.businessId}>
         <div className="page-head">
           <div>
             <h1>Welcome to Open Books</h1>
@@ -42,12 +43,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p className="muted">Prefer to type them in? <Link href="/transactions">Add transactions by hand.</Link></p>
         </div>
         <OwedCard items={owed} />
-      </>
+      </ForBusiness>
     );
   }
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Dashboard</h1>
@@ -110,7 +111,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p><Link href="/transactions">All transactions</Link></p>
         </div>
       </div>
-    </>
+    </ForBusiness>
   );
 }
 

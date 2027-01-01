@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAi } from "@/lib/ai/server";
 import { AI_CLEAR_THRESHOLD } from "@/lib/ai/categorizer";
 import { AiCategorizeForm, RebuildIndexForm } from "../../components/AiForms";
+import { ForBusiness } from "../../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function AiSetupPage() {
   ]);
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>AI setup</h1>
@@ -106,6 +107,6 @@ export default async function AiSetupPage() {
           <li>With Docker, <code>docker compose --profile ollama up</code> runs Ollama next to the app and pulls both models. Add <code>-f docker-compose.gpu.yml</code> (after <code>-f docker-compose.yml</code>) to use an NVIDIA GPU.</li>
         </ol>
       </div>
-    </>
+    </ForBusiness>
   );
 }

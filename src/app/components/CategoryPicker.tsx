@@ -3,12 +3,14 @@
 import { useRef } from "react";
 import { isGenericMerchant } from "@/lib/categorize/normalize";
 import { setCategoryAction } from "../actions";
+import { BusinessField } from "./ForBusiness";
 
 /** Changes a transaction's category as soon as a new one is picked. */
 export function CategoryPicker({ id, categoryId, merchant, children }: { id: number; categoryId: string; merchant: string; children: React.ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   return (
     <form ref={form} action={setCategoryAction} className="category-picker">
+      <BusinessField />
       <input type="hidden" name="id" value={id} />
       <select name="categoryId" defaultValue={categoryId} aria-label="Category" onChange={() => form.current?.requestSubmit()}>
         {children}

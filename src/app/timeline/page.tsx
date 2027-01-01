@@ -7,6 +7,7 @@ import { EVENT_KINDS, RANGE_PRESETS, autoGranularity, eventKindLabel, formatDay,
 import { deleteEventAction, deleteLinkAction } from "../actions";
 import { EventForm, LinkForm, MetricForm } from "../components/ActivityForms";
 import { TimelineExplorer } from "../components/TimelineExplorer";
+import { BusinessField, ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
   const href = (p: Partial<Params>) => `?${new URLSearchParams({ range: range.key, by: granularity, ...p } as Record<string, string>).toString()}`;
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Timeline</h1>
@@ -71,6 +72,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
                   {e.linkSlug && <> · tracked as /go/{e.linkSlug}</>}
                 </div>
                 <form action={deleteEventAction}>
+                  <BusinessField />
                   <input type="hidden" name="id" value={e.id} />
                   <button type="submit" className="danger" style={{ fontSize: "0.85rem" }}>Delete</button>
                 </form>
@@ -91,6 +93,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
                   {l.eventTitle ? `${l.eventTitle} · ` : ""}to {l.destination}
                 </div>
                 <form action={deleteLinkAction}>
+                  <BusinessField />
                   <input type="hidden" name="id" value={l.id} />
                   <button type="submit" className="danger" style={{ fontSize: "0.85rem" }}>Delete</button>
                 </form>
@@ -100,6 +103,6 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
           <LinkForm />
         </div>
       </div>
-    </>
+    </ForBusiness>
   );
 }

@@ -1,12 +1,14 @@
 import { getBooks } from "@/lib/server";
 import { AccountForm, ImportForm } from "../components/Forms";
+import { ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
 export default async function ImportPage() {
-  const accounts = await (await getBooks()).listAccounts();
+  const books = await getBooks();
+  const accounts = await books.listAccounts();
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Import transactions</h1>
@@ -35,6 +37,6 @@ export default async function ImportPage() {
           </ul>
         </div>
       </div>
-    </>
+    </ForBusiness>
   );
 }

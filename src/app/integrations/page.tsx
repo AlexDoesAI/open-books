@@ -8,7 +8,8 @@ import type { SheetExportConfig, SheetImportConfig } from "@/lib/integrations/sh
 import { Integrations, type SyncSource } from "@/lib/integrations/store";
 import { getBooks } from "@/lib/server";
 import { disconnectGoogleAction, removeSourceAction, rotateInboundAction, syncSourceAction, toggleSourceAction, updateCalendarAction } from "./actions";
-import { CalendarForm, CreateExportButton, GmailForm, ImapForm, SheetImportForm, SyncAllButton } from "./IntegrationForms";
+import { ConnectButton, CalendarForm, CreateExportButton, GmailForm, ImapForm, SheetImportForm, SyncAllButton } from "./IntegrationForms";
+import { BusinessField, ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -39,28 +40,23 @@ function SourceRow({ source, children, link }: { source: SyncSource<object>; chi
       {children}
       <div className="tx-actions" style={{ marginTop: 4 }}>
         <form action={syncSourceAction}>
+          <BusinessField />
           <input type="hidden" name="id" value={source.id} />
           <button type="submit" className="link">Sync now</button>
         </form>
         <form action={toggleSourceAction}>
+          <BusinessField />
           <input type="hidden" name="id" value={source.id} />
           <input type="hidden" name="enabled" value={source.enabled ? "0" : "1"} />
           <button type="submit" className="link">{source.enabled ? "Pause" : "Resume"}</button>
         </form>
         <form action={removeSourceAction}>
+          <BusinessField />
           <input type="hidden" name="id" value={source.id} />
           <button type="submit" className="danger">Remove</button>
         </form>
       </div>
     </li>
-  );
-}
-
-function ConnectButton({ features, label, secondary }: { features: GoogleFeature[]; label: string; secondary?: boolean }) {
-  return (
-    <a className={`button${secondary ? " secondary" : ""}`} href={`/integrations/google/connect?${features.map((f) => `feature=${f}`).join("&")}`}>
-      {label}
-    </a>
   );
 }
 
@@ -97,7 +93,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const interval = Number(process.env.SYNC_INTERVAL_MINUTES ?? 15);
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Integrations</h1>
@@ -173,6 +169,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               {!hasFeature(google.scopes, "sheets") && <ConnectButton features={["sheets"]} label="Add Google Sheets" secondary />}
               {!hasFeature(google.scopes, "calendar") && <ConnectButton features={["calendar"]} label="Add Google Calendar" secondary />}
               <form action={disconnectGoogleAction}>
+                <BusinessField />
                 <button type="submit" className="danger">Disconnect Google</button>
               </form>
             </div>
@@ -234,6 +231,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                 <details>
                   <summary>What counts as an appointment</summary>
                   <form action={updateCalendarAction} className="inline-form" style={{ marginTop: 6 }}>
+                    <BusinessField />
                     <input type="hidden" name="id" value={s.id} />
                     <label className="muted">
                       <input type="checkbox" name="onlyWithGuests" defaultChecked={s.config.onlyWithGuests} /> Only events with a guest
@@ -296,6 +294,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <li><strong>SendGrid</strong>: add an Inbound Parse host with the address above as the destination URL, and tick &quot;POST the raw, full MIME message&quot;.</li>
           </ul>
           <form action={rotateInboundAction}>
+            <BusinessField />
             <button type="submit" className="danger">Make a new secret address (the old one stops working)</button>
           </form>
         </details>
@@ -337,6 +336,6 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           </div>
         </details>
       </section>
-    </>
+    </ForBusiness>
   );
 }

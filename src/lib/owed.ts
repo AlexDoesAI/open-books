@@ -23,6 +23,17 @@ const COLUMNS = `o.id, o.direction, o.party, o.description, o.amount_cents AS "a
   ${PAID} AS "paidCents", (o.amount_cents - ${PAID})::bigint AS "leftCents"`;
 
 /**
+ * Paying a bill is an expense and being paid is income, so a payment cannot end
+ * up on the wrong side of the profit. Two bills are not expenses but are still
+ * owed: a refund to a customer and an income tax payment.
+ */
+function fitsPayment(direction: OwedDirection, categoryId: string): boolean {
+  const { id, kind } = getCategory(categoryId);
+  if (direction === "owed") return kind === "income" && id !== "returns_allowances";
+  return kind === "expense" || kind === "cogs" || kind === "other_deduction" || id === "returns_allowances" || id === "income_tax_payment";
+}
+
+/**
  * Bills to pay and money people owe the business. These are reminders, not
  * bookkeeping entries: on the cash basis only the payment counts, and `pay`
  * records it as a normal transaction linked to the item.
@@ -65,7 +76,9 @@ export class Owed {
       await books.db.query("SELECT id FROM open_items WHERE id = $1 AND business_id = $2 FOR UPDATE", [id, books.businessId]);
       const item = await new Owed(books).get(id);
       if (!item) throw new InputError("Nothing owed with that number");
-      if (getCategory(input.categoryId).id === "uncategorized") throw new InputError("Pick a category for the payment");
+      if (!fitsPayment(item.direction, input.categoryId)) {
+        throw new InputError(item.direction === "owe" ? "Pick an expense category for a bill that was paid" : "Pick an income category for money that was owed to the business");
+      }
       const cents = input.amountCents ?? item.leftCents;
       if (item.leftCents <= 0) throw new InputError("That is already paid");
       if (!Number.isSafeInteger(cents) || cents <= 0) throw new InputError("Amount must be more than zero");

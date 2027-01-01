@@ -8,7 +8,7 @@ export async function BusinessPicker() {
   if (businesses.length < 2) return null;
   const current = businesses.find((b) => b.id === books.businessId);
   return (
-    <details className="business-picker">
+    <details className="business-picker" data-business-id={books.businessId}>
       <summary aria-label={`Business: ${current?.name}. Switch business`}>{current?.name}</summary>
       <ul>
         {businesses.map((b) => (

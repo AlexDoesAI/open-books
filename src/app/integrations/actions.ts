@@ -9,7 +9,7 @@ import { createExportSpreadsheet, parseSheetUrl, previewTable, readSheet, sheetU
 import { Integrations } from "@/lib/integrations/store";
 import { syncAll, syncSource } from "@/lib/integrations/sync";
 import { Receipts } from "@/lib/receipts/receipts";
-import { getBooks } from "@/lib/server";
+import { getFormBooks } from "@/lib/server";
 
 const refresh = () => revalidatePath("/", "layout");
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -19,15 +19,15 @@ export interface ActionState {
   error?: string;
 }
 
-async function ctx() {
-  const books = await getBooks();
+async function ctx(form: FormData) {
+  const books = await getFormBooks(form);
   return { books, integrations: new Integrations(books.db, books.businessId) };
 }
 
 // Google account
 
-export async function disconnectGoogleAction() {
-  const { integrations } = await ctx();
+export async function disconnectGoogleAction(form: FormData) {
+  const { integrations } = await ctx(form);
   const tokens = await integrations.credentials<GoogleTokens>("google");
   if (tokens?.refreshToken) await revokeToken(tokens.refreshToken);
   await integrations.disconnect("google");
@@ -37,14 +37,14 @@ export async function disconnectGoogleAction() {
 // Sync controls
 
 export async function syncSourceAction(form: FormData) {
-  const { books, integrations } = await ctx();
+  const { books, integrations } = await ctx(form);
   const source = await integrations.getSource(Number(form.get("id")));
   if (source) await syncSource(books, source);
   refresh();
 }
 
-export async function syncAllAction(_prev: ActionState): Promise<ActionState> {
-  const { books } = await ctx();
+export async function syncAllAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const { books } = await ctx(form);
   const results = await syncAll(books);
   refresh();
   if (results.length === 0) return { ok: "Nothing connected yet." };
@@ -53,13 +53,13 @@ export async function syncAllAction(_prev: ActionState): Promise<ActionState> {
 }
 
 export async function toggleSourceAction(form: FormData) {
-  const { integrations } = await ctx();
+  const { integrations } = await ctx(form);
   await integrations.setEnabled(Number(form.get("id")), form.get("enabled") === "1");
   refresh();
 }
 
 export async function removeSourceAction(form: FormData) {
-  const { integrations } = await ctx();
+  const { integrations } = await ctx(form);
   await integrations.removeSource(Number(form.get("id")));
   refresh();
 }
@@ -89,7 +89,7 @@ async function checkOrAddSheet(form: FormData): Promise<SheetCheckState> {
   const url = str(form, "url");
   const parsed = parseSheetUrl(url);
   if (!parsed) return { error: "Paste the link to a Google Sheet (it looks like docs.google.com/spreadsheets/d/…).", url };
-  const { books, integrations } = await ctx();
+  const { books, integrations } = await ctx(form);
   const conn = await integrations.connection("google");
   const mode: "google" | "link" = conn && conn.status === "ok" && conn.scopes.includes("https://www.googleapis.com/auth/spreadsheets") ? "google" : "link";
   const flipSigns = form.get("flipSigns") === "on";
@@ -126,8 +126,8 @@ async function checkOrAddSheet(form: FormData): Promise<SheetCheckState> {
   }
 }
 
-export async function createExportSheetAction(_prev: ActionState): Promise<ActionState> {
-  const { books, integrations } = await ctx();
+export async function createExportSheetAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const { books, integrations } = await ctx(form);
   try {
     const client = await GoogleClient.for(integrations);
     const config = await createExportSpreadsheet(client, `Open Books · ${new Date().getFullYear()}`);
@@ -143,7 +143,7 @@ export async function createExportSheetAction(_prev: ActionState): Promise<Actio
 // Google Calendar
 
 export async function addCalendarAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const { books, integrations } = await ctx();
+  const { books, integrations } = await ctx(form);
   const calendarId = str(form, "calendarId");
   if (!calendarId) return { error: "Choose a calendar." };
   try {
@@ -162,7 +162,7 @@ export async function addCalendarAction(_prev: ActionState, form: FormData): Pro
 }
 
 export async function updateCalendarAction(form: FormData) {
-  const { integrations } = await ctx();
+  const { integrations } = await ctx(form);
   const source = await integrations.getSource<CalendarConfig>(Number(form.get("id")));
   if (!source || source.kind !== "calendar") return;
   await integrations.updateSourceConfig(source.id, { ...source.config, onlyWithGuests: form.get("onlyWithGuests") === "on", keyword: str(form, "keyword").slice(0, 60) });
@@ -172,7 +172,7 @@ export async function updateCalendarAction(form: FormData) {
 // Mailboxes
 
 export async function addGmailAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const { books, integrations } = await ctx();
+  const { books, integrations } = await ctx(form);
   const query = str(form, "query") || DEFAULT_GMAIL_QUERY;
   const existing = (await integrations.listSources("gmail"))[0];
   if (existing) {
@@ -187,7 +187,7 @@ export async function addGmailAction(_prev: ActionState, form: FormData): Promis
 }
 
 export async function addImapAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const { books, integrations } = await ctx();
+  const { books, integrations } = await ctx(form);
   const security = str(form, "security") || "tls";
   const config: ImapConfig = {
     host: str(form, "host").toLowerCase(),
@@ -210,8 +210,8 @@ export async function addImapAction(_prev: ActionState, form: FormData): Promise
   return result.ok ? { ok: `Connected. ${result.message}.` } : { error: result.message };
 }
 
-export async function rotateInboundAction() {
-  const { integrations } = await ctx();
+export async function rotateInboundAction(form: FormData) {
+  const { integrations } = await ctx(form);
   await integrations.rotateInboundToken();
   refresh();
 }
@@ -219,7 +219,7 @@ export async function rotateInboundAction() {
 // Receipts
 
 export async function uploadReceiptAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   const file = form.get("file");
   const hasFile = file instanceof File && file.size > 0;
   if (hasFile && file.size > 10 * 1024 * 1024) return { error: "That file is over 10 MB." };
@@ -242,7 +242,7 @@ export async function uploadReceiptAction(_prev: ActionState, form: FormData): P
 }
 
 export async function updateReceiptAction(form: FormData) {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   const amount = str(form, "amount");
   const cents = amount ? dollarsToCents(amount) : null;
   await Receipts.for(books).update(Number(form.get("id")), {
@@ -254,31 +254,31 @@ export async function updateReceiptAction(form: FormData) {
 }
 
 export async function linkReceiptAction(form: FormData) {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   await Receipts.for(books).link(Number(form.get("id")), Number(form.get("transactionId")));
   refresh();
 }
 
 export async function unlinkReceiptAction(form: FormData) {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   await Receipts.for(books).unlink(Number(form.get("id")));
   refresh();
 }
 
 export async function ignoreReceiptAction(form: FormData) {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   await Receipts.for(books).setIgnored(Number(form.get("id")), form.get("ignored") === "1");
   refresh();
 }
 
 export async function deleteReceiptAction(form: FormData) {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   await Receipts.for(books).delete(Number(form.get("id")));
   refresh();
 }
 
 export async function receiptToTransactionAction(form: FormData) {
-  const { books } = await ctx();
+  const { books } = await ctx(form);
   await Receipts.for(books).createTransaction(Number(form.get("id")), books, Number(form.get("accountId")) || null);
   refresh();
 }

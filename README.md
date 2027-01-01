@@ -113,14 +113,15 @@ Off until you set `API_TOKEN` (or `API_NO_AUTH=1`). Amounts are whole cents: mon
 |---|---|
 | `GET /api/v1/categories` | The tax categories and their Schedule C lines |
 | `GET`, `POST /api/v1/businesses` | List; add (`name`, `entityType`) |
-| `DELETE /api/v1/businesses/{id}` | Only if nothing is recorded in it |
+| `DELETE /api/v1/businesses/{id}` | Only if nothing at all is in it, accounts and rules included |
 | `GET`, `POST …/{id}/accounts` | List with balances; add (`name`, `type`) |
+| `DELETE …/{id}/accounts/{accountId}` | Only if nothing was recorded in it |
 | `GET …/{id}/transactions` | `from`, `to`, `category`, `account`, `search`, `review=1`, `limit`, `offset` |
 | `POST …/{id}/transactions` | `date`, `description`, `amountCents`, `accountId`, `categoryId`, `notes`. Without a category it is sorted automatically |
 | `GET`, `PATCH`, `DELETE …/{id}/transactions/{txId}` | Change `categoryId` or `notes`; to change an amount, delete and add again |
 | `GET …/{id}/report?from=&to=` | Money in and out, trade credit, profit, what is owed; a full calendar year adds its Schedule C |
 | `GET`, `POST …/{id}/owed` | Unpaid items (`all=1` for settled too); add (`direction`: `owe` or `owed`, `party`, `description`, `amountCents`, `dueDate`) |
-| `POST …/{id}/owed/{itemId}/payments` | Records a payment as a transaction: `date`, `categoryId`, `accountId`, `amountCents` if only part |
+| `POST …/{id}/owed/{itemId}/payments` | Records a payment as a transaction: `date`, `categoryId` (an expense for `owe`, income for `owed`), `accountId`, `amountCents` if only part |
 | `DELETE …/{id}/owed/{itemId}` | Takes it off the list; payments already made stay |
 
 ## How categorization works

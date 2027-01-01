@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { AssistantEvent, ChatMessage, Conversation } from "@/lib/ai/assistant";
 import type { Source, ToolActivity } from "@/lib/ai/tools";
+import { useBusinessId } from "./ForBusiness";
 import { Markdown } from "./Markdown";
 
 interface Msg {
@@ -65,6 +66,7 @@ function Activity({ items }: { items: ToolActivity[] }) {
 }
 
 export function AssistantChat(props: { conversationId: number | null; initialMessages: ChatMessage[]; conversations: Conversation[]; providerLabel: string }) {
+  const businessId = useBusinessId();
   const [conversationId, setConversationId] = useState(props.conversationId);
   const [conversations, setConversations] = useState(props.conversations);
   const [messages, setMessages] = useState<Msg[]>(() =>
@@ -99,7 +101,7 @@ export function AssistantChat(props: { conversationId: number | null; initialMes
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: q, conversationId }),
+        body: JSON.stringify({ question: q, conversationId, businessId }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {

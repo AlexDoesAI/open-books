@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { addEventAction, createLinkAction, logMetricAction, type FormState } from "../actions";
+import { BusinessField } from "./ForBusiness";
 
 function Status({ state }: { state: FormState }) {
   if (state.error) return <p className="msg error" role="alert">{state.error}</p>;
@@ -14,6 +15,7 @@ export function EventForm({ today, kinds }: { today: string; kinds: { key: strin
   const [track, setTrack] = useState(false);
   return (
     <form action={action} className="card form-grid">
+      <BusinessField />
       <h2>Log an event</h2>
       <p className="muted wide" style={{ margin: 0 }}>A post, an email, a promo, anything that might move the numbers.</p>
       <label>
@@ -66,6 +68,7 @@ export function MetricForm({ today, metrics }: { today: string; metrics: { key: 
   const [metric, setMetric] = useState(metrics[0]?.key ?? "__new");
   return (
     <form action={action} className="card form-grid">
+      <BusinessField />
       <h2>Log daily numbers</h2>
       <p className="muted wide" style={{ margin: 0 }}>New contacts, appointments booked, leads. Logging a day again replaces it.</p>
       <label>
@@ -101,6 +104,7 @@ export function LinkForm() {
   const [state, action, pending] = useActionState(createLinkAction, {});
   return (
     <form action={action} className="inline-form">
+      <BusinessField />
       <input name="destination" type="url" placeholder="https://where-it-goes.com" aria-label="Destination" required />
       <input name="slug" placeholder="short-name (optional)" aria-label="Short name" pattern="[a-zA-Z0-9\-]{3,40}" />
       <button type="submit" disabled={pending}>Create link</button>
