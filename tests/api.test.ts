@@ -7,7 +7,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 import { DELETE as deleteBusiness } from "@/app/api/v1/businesses/[id]/route";
 import { GET as listBusinesses, POST as createBusiness } from "@/app/api/v1/businesses/route";
 import { GET as listAccounts, POST as createAccount } from "@/app/api/v1/businesses/[id]/accounts/route";
-import { DELETE as deleteAccount } from "@/app/api/v1/businesses/[id]/accounts/[accountId]/route";
+import { DELETE as deleteAccount, PATCH as renameAccount } from "@/app/api/v1/businesses/[id]/accounts/[accountId]/route";
 import { POST as payItem } from "@/app/api/v1/businesses/[id]/owed/[itemId]/payments/route";
 import { GET as listOwed, POST as addOwed } from "@/app/api/v1/businesses/[id]/owed/route";
 import { GET as getReport } from "@/app/api/v1/businesses/[id]/report/route";
@@ -162,6 +162,18 @@ describe("owed API", () => {
     const item = (await call(addOwed, { id }, { body: { direction: "owed", party: "Client", amountCents: 10_000 } })).body.item;
     const paid = await call(payItem, { id, itemId: item.id }, { body: { date: "2026-03-20", categoryId: "gross_receipts", accountId: bank } });
     expect(paid.body).toMatchObject({ transaction: { amountCents: 10_000 }, item: { leftCents: 0 } });
+  });
+});
+
+describe("accounts API", () => {
+  it("renames an account and keeps its transactions", async () => {
+    await call(addTx, { id }, { body: entry() });
+    const rename = (accountId: number, name: string, business = id) => call(renameAccount, { id: business, accountId }, { method: "PATCH", body: { name } });
+    expect((await rename(bank, "Wallet")).body.account).toMatchObject({ id: bank, name: "Wallet", type: "checking" });
+    expect((await call(listTx, { id })).body.rows[0].accountName).toBe("Wallet");
+    expect((await rename(bank, "room CREDIT")).status).toBe(400);
+    const other = (await call(createBusiness, {}, { body: { name: `Else ${Date.now()}-${n++}` } })).body.id;
+    expect((await rename(bank, "Taken over", other)).status).toBe(400);
   });
 });
 

@@ -174,6 +174,15 @@ export class Books {
     });
   }
 
+  async renameAccount(id: number, name: string): Promise<void> {
+    await this.assertAccount(id);
+    const clean = name.trim();
+    if (!clean) throw new InputError("Name the account");
+    const taken = await this.db.one("SELECT id FROM accounts WHERE business_id = $1 AND lower(name) = lower($2) AND id <> $3", [this.businessId, clean, id]);
+    if (taken) throw new InputError("There is already an account with that name");
+    await this.db.query("UPDATE accounts SET name = $1 WHERE id = $2 AND business_id = $3", [clean, id, this.businessId]);
+  }
+
   private async assertAccount(accountId: number | null | undefined): Promise<number | null> {
     if (accountId == null) return null;
     const row = await this.db.one("SELECT id FROM accounts WHERE id = $1 AND business_id = $2", [accountId, this.businessId]);
