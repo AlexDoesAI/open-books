@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { getCategory } from "@/lib/categories";
 import { money, moneyWhole, pickYear, shortDate } from "@/lib/format";
+import { Owed, type OpenItem } from "@/lib/owed";
 import { buildScheduleC } from "@/lib/reports";
 import { getBooks } from "@/lib/server";
 import { Activity } from "@/lib/activity";
 import { TimelineExplorer } from "./components/TimelineExplorer";
 import { YearPicker } from "./components/YearPicker";
+import { ForBusiness } from "./components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +20,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const review = await books.reviewCount();
   const recent = (await books.listTransactions({ year, limit: 8 })).rows;
   const timeline = await Activity.for(books).timeline(`${year}-01-01`, `${year}-12-31`, "month");
+  const owed = await Owed.for(books).list();
   const topLines = [...summary.expenseLines].sort((a, b) => b.deductibleCents - a.deductibleCents).slice(0, 8);
   const topMax = Math.max(1, ...topLines.map((l) => l.amountCents));
 
   if (years.length === 0) {
     return (
-      <>
+      <ForBusiness id={books.businessId}>
         <div className="page-head">
           <div>
             <h1>Welcome to Open Books</h1>
@@ -39,12 +42,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </ol>
           <p className="muted">Prefer to type them in? <Link href="/transactions">Add transactions by hand.</Link></p>
         </div>
-      </>
+        <OwedCard items={owed} />
+      </ForBusiness>
     );
   }
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Dashboard</h1>
@@ -73,6 +77,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <TimelineExplorer key={year} data={timeline} initialFocus={params.focus} />
       </div>
+
+      <OwedCard items={owed} />
 
       <div className="grid-2">
         <div className="card">
@@ -105,7 +111,32 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p><Link href="/transactions">All transactions</Link></p>
         </div>
       </div>
-    </>
+    </ForBusiness>
+  );
+}
+
+/** Unpaid bills and money people owe the business. Not counted above until it is paid. */
+function OwedCard({ items }: { items: OpenItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="card">
+      <h2>Still to be paid</h2>
+      <table>
+        <tbody>
+          {items.map((o) => (
+            <tr key={o.id}>
+              <td>
+                <div className="tx-desc">{o.direction === "owe" ? `You owe ${o.party}` : `${o.party} owes you`}</div>
+                <div className="tx-meta">
+                  {[o.description, o.dueDate && `due ${shortDate(o.dueDate)}`, o.paidCents > 0 && `${money(o.paidCents)} of ${money(o.amountCents)} paid`].filter(Boolean).join(" · ")}
+                </div>
+              </td>
+              <td className={`num ${o.direction === "owed" ? "pos" : ""}`}>{money(o.leftCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

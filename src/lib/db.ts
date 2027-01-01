@@ -260,6 +260,24 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_ai_messages_conversation ON ai_messages (conversation_id, id);
   `,
+  // Money owed in either direction. On the cash basis nothing here is income or
+  // expense until it is paid; a payment is an ordinary transaction that points
+  // back at the item, so deleting the transaction reopens what was owed.
+  `
+  CREATE TABLE open_items (
+    id SERIAL PRIMARY KEY,
+    business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    direction TEXT NOT NULL CHECK (direction IN ('owe', 'owed')),
+    party TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    amount_cents BIGINT NOT NULL CHECK (amount_cents > 0),
+    due_date DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE INDEX idx_open_items_business ON open_items (business_id);
+  ALTER TABLE transactions ADD COLUMN open_item_id INTEGER REFERENCES open_items(id) ON DELETE SET NULL;
+  CREATE INDEX idx_tx_open_item ON transactions (open_item_id) WHERE open_item_id IS NOT NULL;
+  `,
 ];
 
 // Return dates as 'YYYY-MM-DD', timestamps as ISO-ish strings, and int8/numeric

@@ -18,6 +18,10 @@ This is the first module of a larger open toolkit for small business owners. Mil
 - **Google Sheets, both ways.** Connect a sheet you already keep your books in and new rows come in on every sync, categorized like a bank import. Or have Open Books keep a sheet of your books (transactions, monthly totals, a Schedule C summary per year) for your accountant.
 - **Google Calendar appointments** on the timeline as "Booked appointments", next to income, with each appointment listed when you click a day. Choose which events count (only ones with guests, or titles with a keyword).
 - **Receipts by email.** Forward receipts to your own address, or let Open Books watch Gmail or any IMAP mailbox. Each receipt is read for the store, total, date, and order number (including receipts you forwarded), keeps its PDF, and is matched to the card charge, even if the charge is imported days later. Upload photos and PDFs by hand too.
+- **Several businesses in one app.** Each has its own accounts, transactions, rules, and reports; pick one in the top bar, or bookmark `/b/2`.
+- **Still to be paid.** Bills you owe and money people owe you, kept out of your income and expenses until they are paid (cash basis).
+- **Trade credit.** An account type for value that is not money, such as store or room credit received for your work. It counts as income, but is reported apart from cash.
+- **JSON API** so a script or an agent can keep the books. See [API](#api).
 - **AI assistant** that answers questions about your own books ("how did last month compare?", "did the spring promo bring in sales?", "what's my self-employment tax so far?"). Runs on Claude with your own API key, or entirely on your machine with Ollama. See [AI assistant](#ai-assistant).
 - **AI categorization** of whatever the built-in categorizer was unsure about, using your own past choices as examples.
 - **Tax report** shaped like Schedule C, with meals at 50%, an estimate of self-employment tax, and a CSV download for your tax preparer.
@@ -59,6 +63,8 @@ DATABASE_URL=postgres://user:pass@host:5432/books npm run build && npm start
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | unset | Your Google OAuth client, for Sheets, Calendar, and Gmail. |
 | `GOOGLE_ENABLE_GMAIL` | off | Set to `1` to offer reading receipts from Gmail (self-hosted only; see below). |
 | `INBOUND_EMAIL_DOMAIN` | unset | Domain of your receipt forwarding address (`receipts+TOKEN@domain`). |
+| `API_TOKEN` | unset | Turns on the JSON API at `/api/v1`; callers send `Authorization: Bearer …`. |
+| `API_NO_AUTH` | off | Set to `1` to turn the API on without a token, for a server only you can reach. |
 | `SYNC_INTERVAL_MINUTES` | `15` | How often connected sheets, calendars, and mailboxes sync. `0` turns it off. |
 | `CRON_SECRET` | unset | Enables `POST /api/integrations/sync` with `Authorization: Bearer …` for an external scheduler. |
 | `AI_PROVIDER` | `anthropic` if a key is set, else `ollama` | `anthropic`, `ollama`, or `off`. |
@@ -99,6 +105,25 @@ How it works:
 2. **Retrieval and tools.** Each question is sent with the records search finds, and the model can call tools (`src/lib/ai/tools.ts`) for exact figures: search, filtered transaction lists with totals, period summaries with events and tracked numbers, the timeline, and the Schedule C summary. It can also recategorize a transaction or add a rule, only when you ask.
 3. **Providers.** `src/lib/ai/anthropic.ts` and `src/lib/ai/ollama.ts` implement the same small interface (`provider.ts`). Conversations are stored with each provider's exact messages, so a conversation continues unchanged, and falls back to plain text if you switch models.
 
+## API
+
+Off until you set `API_TOKEN` (or `API_NO_AUTH=1`). Amounts are whole cents: money in is positive, money out is negative. Writes must be `application/json`.
+
+| Request | Does |
+|---|---|
+| `GET /api/v1/categories` | The tax categories and their Schedule C lines |
+| `GET`, `POST /api/v1/businesses` | List; add (`name`, `entityType`) |
+| `DELETE /api/v1/businesses/{id}` | Only if nothing at all is in it, accounts and rules included |
+| `GET`, `POST …/{id}/accounts` | List with balances; add (`name`, `type`) |
+| `DELETE …/{id}/accounts/{accountId}` | Only if nothing was recorded in it |
+| `GET …/{id}/transactions` | `from`, `to`, `category`, `account`, `search`, `review=1`, `limit`, `offset` |
+| `POST …/{id}/transactions` | `date`, `description`, `amountCents`, `accountId`, `categoryId`, `notes`. Without a category it is sorted automatically |
+| `GET`, `PATCH`, `DELETE …/{id}/transactions/{txId}` | Change `categoryId` or `notes`; to change an amount, delete and add again |
+| `GET …/{id}/report?from=&to=` | Money in and out, trade credit, profit, what is owed; a full calendar year adds its Schedule C |
+| `GET`, `POST …/{id}/owed` | Unpaid items (`all=1` for settled too); add (`direction`: `owe` or `owed`, `party`, `description`, `amountCents`, `dueDate`) |
+| `POST …/{id}/owed/{itemId}/payments` | Records a payment as a transaction: `date`, `categoryId` (an expense for `owe`, income for `owed`), `accountId`, `amountCents` if only part |
+| `DELETE …/{id}/owed/{itemId}` | Takes it off the list; payments already made stay |
+
 ## How categorization works
 
 Each transaction goes through a chain of classifiers (`src/lib/categorize/engine.ts`); the first one with an answer wins:
@@ -119,7 +144,9 @@ src/lib/categories.ts        Tax categories and their Schedule C lines
 src/lib/categorize/          Normalization, built-in keywords, classifier chain
 src/lib/csv.ts               CSV parsing and bank format detection
 src/lib/books.ts             All reads and writes, scoped to one business
-src/lib/reports.ts           Schedule C summary and SE tax estimate
+src/lib/reports.ts           Schedule C summary, money in and out, SE tax estimate
+src/lib/owed.ts              Bills to pay and money owed to the business
+src/lib/api.ts               Access check and input checking for /api/v1
 src/lib/activity.ts          Events, daily numbers, tracked links, timeline queries
 src/lib/timeline.ts          Day/week/month bucketing and range presets
 src/lib/integrations/        Google sign-in, Sheets, Calendar, Gmail/IMAP, the sync runner
@@ -142,7 +169,8 @@ Contributions are welcome, especially merchant keywords. To teach the categorize
 ## Roadmap
 
 - [x] Income and expense tracking with automatic Schedule C categorization
-- [ ] Accounts and sign-in, multiple businesses per user (the data model is already scoped by business)
+- [x] Several businesses in one app
+- [ ] Accounts and sign-in
 - [x] Timeline of money, events, and tracked numbers, with drill-down and tracked links
 - [x] Google Sheets import and export, Google Calendar appointments, receipts from email
 - [ ] Pull more numbers in automatically (booking tools, CRM, website analytics, social platforms)

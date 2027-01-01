@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { addTransactionAction, createAccountAction, createRuleAction, importCsvAction, type FormState, type ImportState } from "../actions";
+import { BusinessField } from "./ForBusiness";
 
 function Status({ state }: { state: FormState }) {
   if (state.error) return <p className="msg error" role="alert">{state.error}</p>;
@@ -13,6 +14,7 @@ export function AddTransactionForm({ accounts, today, children }: { accounts: { 
   const [state, action, pending] = useActionState(addTransactionAction, {});
   return (
     <form action={action} className="card form-grid">
+      <BusinessField />
       <h2>Add a transaction</h2>
       <label>
         Date
@@ -61,6 +63,7 @@ export function ImportForm({ accounts }: { accounts: { id: number; name: string 
   const [state, action, pending] = useActionState<ImportState, FormData>(importCsvAction, {});
   return (
     <form action={action} className="card form-grid">
+      <BusinessField />
       <label className="wide">
         CSV file from your bank or card
         <input type="file" name="file" accept=".csv,text/csv" required />
@@ -111,12 +114,14 @@ export function AccountForm() {
   const [state, action, pending] = useActionState(createAccountAction, {});
   return (
     <form action={action} className="inline-form">
+      <BusinessField />
       <input name="name" placeholder="Account name, e.g. Amex Business" aria-label="Account name" required />
       <select name="type" aria-label="Account type" defaultValue="credit_card">
         <option value="checking">Checking</option>
         <option value="savings">Savings</option>
         <option value="credit_card">Credit card</option>
         <option value="cash">Cash</option>
+        <option value="trade_credit">Trade credit (not money)</option>
         <option value="other">Other</option>
       </select>
       <button type="submit" disabled={pending}>Add account</button>
@@ -129,6 +134,7 @@ export function RuleForm({ children }: { children: React.ReactNode }) {
   const [state, action, pending] = useActionState(createRuleAction, {});
   return (
     <form action={action} className="card form-grid">
+      <BusinessField />
       <h2>New rule</h2>
       <label className="wide">
         When the description

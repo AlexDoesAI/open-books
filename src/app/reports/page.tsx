@@ -3,6 +3,7 @@ import { money, pickYear } from "@/lib/format";
 import { buildScheduleC } from "@/lib/reports";
 import { getBooks } from "@/lib/server";
 import { YearPicker } from "../components/YearPicker";
+import { ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const review = await books.reviewCount();
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Tax report: {year}</h1>
@@ -22,7 +23,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="filters">
           <YearPicker years={years} year={year} />
-          <a href={`/reports/export?year=${year}`}>Download CSV</a>
+          <a href={`/reports/export?business=${books.businessId}&year=${year}`}>Download CSV</a>
         </div>
       </div>
 
@@ -134,7 +135,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </table>
         </div>
       </div>
-    </>
+    </ForBusiness>
   );
 }
 

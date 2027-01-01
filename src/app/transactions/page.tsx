@@ -6,6 +6,7 @@ import { deleteTransactionAction, markReviewedAction, updateNotesAction } from "
 import { CategoryOptions } from "../components/CategoryOptions";
 import { CategoryPicker } from "../components/CategoryPicker";
 import { AddTransactionForm } from "../components/Forms";
+import { BusinessField, ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const pageHref = (p: number) => `?${new URLSearchParams({ ...params, page: String(p) } as Record<string, string>).toString()}`;
 
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Transactions</h1>
@@ -108,12 +109,14 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                       <details>
                         <summary>Notes</summary>
                         <form action={updateNotesAction} className="inline-form" style={{ marginTop: 6 }}>
+                          <BusinessField />
                           <input type="hidden" name="id" value={t.id} />
                           <input name="notes" defaultValue={t.notes} placeholder="Business purpose, attendees…" aria-label="Notes" />
                           <button type="submit" className="secondary">Save</button>
                         </form>
                       </details>
                       <form action={deleteTransactionAction}>
+                        <BusinessField />
                         <input type="hidden" name="id" value={t.id} />
                         <button type="submit" className="danger">Delete</button>
                       </form>
@@ -129,6 +132,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                     </div>
                     {t.needsReview && (
                       <form action={markReviewedAction}>
+                        <BusinessField />
                         <input type="hidden" name="id" value={t.id} />
                         <button type="submit" className="link" style={{ fontSize: "0.85rem" }}>Looks right</button>
                       </form>
@@ -152,6 +156,6 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       <AddTransactionForm accounts={accounts} today={new Date().toISOString().slice(0, 10)}>
         <CategoryOptions includeAuto />
       </AddTransactionForm>
-    </>
+    </ForBusiness>
   );
 }

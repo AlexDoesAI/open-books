@@ -3,6 +3,7 @@ import { getBooks } from "@/lib/server";
 import { deleteRuleAction, recategorizeAction } from "../actions";
 import { CategoryOptions } from "../components/CategoryOptions";
 import { RuleForm } from "../components/Forms";
+import { BusinessField, ForBusiness } from "../components/ForBusiness";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +11,10 @@ const MATCH = { contains: "contains", starts_with: "starts with", exact: "is exa
 const DIRECTION = { any: "", in: " (money in)", out: " (money out)" } as const;
 
 export default async function RulesPage() {
-  const rules = await (await getBooks()).listRules();
+  const books = await getBooks();
+  const rules = await books.listRules();
   return (
-    <>
+    <ForBusiness id={books.businessId}>
       <div className="page-head">
         <div>
           <h1>Rules</h1>
@@ -21,6 +23,7 @@ export default async function RulesPage() {
           </p>
         </div>
         <form action={recategorizeAction}>
+          <BusinessField />
           <button type="submit" className="secondary">Re-run categorization</button>
         </form>
       </div>
@@ -46,6 +49,7 @@ export default async function RulesPage() {
                   <td>{getCategory(r.categoryId).name}</td>
                   <td className="num">
                     <form action={deleteRuleAction}>
+                      <BusinessField />
                       <input type="hidden" name="id" value={r.id} />
                       <button type="submit" className="danger">Delete</button>
                     </form>
@@ -59,6 +63,6 @@ export default async function RulesPage() {
       <RuleForm>
         <CategoryOptions />
       </RuleForm>
-    </>
+    </ForBusiness>
   );
 }

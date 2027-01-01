@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BusinessPicker } from "./components/BusinessPicker";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <Link href="/" className="brand">Open Books</Link>
+          <BusinessPicker />
           <nav aria-label="Main">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href}>{n.label}</Link>

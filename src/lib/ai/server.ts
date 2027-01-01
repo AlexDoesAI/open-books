@@ -5,9 +5,9 @@ import { aiCategorize, type AiCategorizeResult } from "./categorizer";
 import { Knowledge } from "./knowledge";
 import { aiServices, type AiServices } from "./services";
 
-/** Everything the assistant pages need for the current business. */
-export async function getAi(): Promise<{ books: Books; services: AiServices; knowledge: Knowledge; assistant: Assistant | null }> {
-  const books = await getBooks();
+/** Everything the assistant needs for one business: the one on screen unless told otherwise. */
+export async function getAi(forBooks?: Books): Promise<{ books: Books; services: AiServices; knowledge: Knowledge; assistant: Assistant | null }> {
+  const books = forBooks ?? (await getBooks());
   const services = aiServices();
   const knowledge = new Knowledge(books, services.embedder);
   const assistant = services.provider ? new Assistant(books, services.provider, knowledge) : null;

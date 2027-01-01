@@ -1,6 +1,8 @@
 import type { AssistantEvent } from "@/lib/ai/assistant";
 import { continueIndexingInBackground, getAi, refreshIndex } from "@/lib/ai/server";
 import { todayIso } from "@/lib/format";
+import { Books } from "@/lib/books";
+import { getBooksFor } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,12 +11,18 @@ export const dynamic = "force-dynamic";
  * (AssistantEvent) so the answer appears as it is written.
  */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { question?: unknown; conversationId?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { question?: unknown; conversationId?: unknown; businessId?: unknown };
   const question = typeof body.question === "string" ? body.question.slice(0, 4000) : "";
   const conversationId = Number(body.conversationId) || null;
   if (!question.trim()) return Response.json({ error: "Ask a question." }, { status: 400 });
 
-  const { assistant, knowledge, services } = await getAi();
+  let books: Books;
+  try {
+    books = await getBooksFor(body.businessId);
+  } catch (err) {
+    return Response.json({ error: (err as Error).message }, { status: 400 });
+  }
+  const { assistant, knowledge, services } = await getAi(books);
   if (!assistant) return Response.json({ error: services.reason ?? "The assistant is not set up." }, { status: 503 });
 
   const encoder = new TextEncoder();

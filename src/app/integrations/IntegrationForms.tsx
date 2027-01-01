@@ -12,6 +12,8 @@ import {
   type ActionState,
   type SheetCheckState,
 } from "./actions";
+import { BusinessField, useBusinessId } from "../components/ForBusiness";
+import type { GoogleFeature } from "@/lib/integrations/google";
 
 function Status({ state }: { state: ActionState }) {
   if (state.error) return <p className="msg error" role="alert">{state.error}</p>;
@@ -21,10 +23,16 @@ function Status({ state }: { state: ActionState }) {
 
 const money = (cents: number) => (cents / 100 + 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
+export function ConnectButton({ features, label, secondary }: { features: GoogleFeature[]; label: string; secondary?: boolean }) {
+  const query = new URLSearchParams([["business", String(useBusinessId())], ...features.map((f) => ["feature", f])]);
+  return <a className={`button${secondary ? " secondary" : ""}`} href={`/integrations/google/connect?${query}`}>{label}</a>;
+}
+
 export function SyncAllButton() {
   const [state, action, pending] = useActionState(syncAllAction, {});
   return (
     <form action={action} className="actions">
+      <BusinessField />
       <button type="submit" disabled={pending}>{pending ? "Syncing…" : "Sync everything now"}</button>
       <Status state={state} />
     </form>
@@ -38,6 +46,7 @@ export function SheetImportForm({ accounts, viaGoogle }: { accounts: { id: numbe
   return (
     // React resets a form after its action runs, so fields take their defaults from the last result.
     <form action={action} className="form-grid" key={state.seq ?? 0}>
+      <BusinessField />
       <label className="wide">
         Link to the sheet
         <input name="url" defaultValue={keep.url ?? ""} placeholder="https://docs.google.com/spreadsheets/d/…" required />
@@ -111,6 +120,7 @@ export function CreateExportButton() {
   const [state, action, pending] = useActionState(createExportSheetAction, {});
   return (
     <form action={action} className="actions">
+      <BusinessField />
       <button type="submit" disabled={pending}>{pending ? "Creating…" : "Create a Google Sheet of my books"}</button>
       <Status state={state} />
     </form>
@@ -121,6 +131,7 @@ export function CalendarForm({ calendars }: { calendars: { id: string; name: str
   const [state, action, pending] = useActionState(addCalendarAction, {});
   return (
     <form action={action} className="form-grid">
+      <BusinessField />
       <label className="wide">
         Calendar
         <select name="calendarId" defaultValue={calendars.find((c) => c.primary)?.id}>
@@ -148,6 +159,7 @@ export function GmailForm({ query, defaultQuery, connected }: { query: string; d
   const [state, action, pending] = useActionState(addGmailAction, {});
   return (
     <form action={action} className="form-grid">
+      <BusinessField />
       <label className="wide">
         Gmail search for receipts
         <input name="query" defaultValue={query || defaultQuery} />
@@ -164,6 +176,7 @@ export function ImapForm() {
   const [state, action, pending] = useActionState(addImapAction, {});
   return (
     <form action={action} className="form-grid">
+      <BusinessField />
       <label>
         Mail server
         <input name="host" placeholder="imap.fastmail.com" required />
@@ -203,6 +216,7 @@ export function ReceiptUploadForm({ today }: { today: string }) {
   const [state, action, pending] = useActionState(uploadReceiptAction, {});
   return (
     <form action={action} className="card form-grid">
+      <BusinessField />
       <h2>Add a receipt</h2>
       <label className="wide">
         Photo or PDF

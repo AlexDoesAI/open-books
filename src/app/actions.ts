@@ -8,9 +8,12 @@ import { dollarsToCents } from "@/lib/format";
 import { Receipts } from "@/lib/receipts/receipts";
 import { categorizeInBackground } from "@/lib/ai/server";
 import { aiServices } from "@/lib/ai/services";
-import { getActivity, getBooks } from "@/lib/server";
+import { Activity } from "@/lib/activity";
+import { getFormBooks } from "@/lib/server";
 
 const refresh = () => revalidatePath("/", "layout");
+
+const activity = async (form: FormData) => Activity.for(await getFormBooks(form));
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -30,7 +33,7 @@ export async function addTransactionAction(_prev: FormState, form: FormData): Pr
   const amountCents = direction === "in" ? Math.abs(cents) : -Math.abs(cents);
   const accountId = Number(str(form, "accountId")) || null;
   const categoryId = str(form, "categoryId") || undefined;
-  const books = await getBooks();
+  const books = await getFormBooks(form);
   await books.addTransaction({ date, description, amountCents, accountId, categoryId, notes: str(form, "notes") });
   await Receipts.for(books).matchUnmatched();
   refresh();
@@ -38,22 +41,22 @@ export async function addTransactionAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function setCategoryAction(form: FormData) {
-  await (await getBooks()).setCategory(Number(form.get("id")), str(form, "categoryId"), { remember: form.get("remember") === "on" });
+  await (await getFormBooks(form)).setCategory(Number(form.get("id")), str(form, "categoryId"), { remember: form.get("remember") === "on" });
   refresh();
 }
 
 export async function markReviewedAction(form: FormData) {
-  await (await getBooks()).markReviewed(Number(form.get("id")));
+  await (await getFormBooks(form)).markReviewed(Number(form.get("id")));
   refresh();
 }
 
 export async function updateNotesAction(form: FormData) {
-  await (await getBooks()).updateNotes(Number(form.get("id")), str(form, "notes"));
+  await (await getFormBooks(form)).updateNotes(Number(form.get("id")), str(form, "notes"));
   refresh();
 }
 
 export async function deleteTransactionAction(form: FormData) {
-  await (await getBooks()).deleteTransaction(Number(form.get("id")));
+  await (await getFormBooks(form)).deleteTransaction(Number(form.get("id")));
   refresh();
 }
 
@@ -73,7 +76,7 @@ export async function importCsvAction(_prev: ImportState, form: FormData): Promi
   const accountId = Number(form.get("accountId"));
   const { rows, errors } = rowsFromCsv(await file.text(), { flipSigns: form.get("flipSigns") === "on" });
   if (rows.length === 0) return { error: errors[0] ?? "No transactions found in that file." };
-  const books = await getBooks();
+  const books = await getFormBooks(form);
   const result = await books.importRows(accountId, rows);
   // Receipts that arrived before these transactions can be matched now.
   await Receipts.for(books).matchUnmatched();
@@ -87,14 +90,14 @@ export async function importCsvAction(_prev: ImportState, form: FormData): Promi
 export async function createAccountAction(_prev: FormState, form: FormData): Promise<FormState> {
   const name = str(form, "name");
   if (!name) return { error: "Name the account." };
-  await (await getBooks()).createAccount(name, (str(form, "type") || "checking") as AccountType);
+  await (await getFormBooks(form)).createAccount(name, (str(form, "type") || "checking") as AccountType);
   refresh();
   return { ok: `Added ${name}.` };
 }
 
 export async function createRuleAction(_prev: FormState, form: FormData): Promise<FormState> {
   try {
-    await (await getBooks()).createRule({
+    await (await getFormBooks(form)).createRule({
       pattern: str(form, "pattern"),
       categoryId: str(form, "categoryId"),
       matchType: (str(form, "matchType") || "contains") as MatchType,
@@ -108,18 +111,18 @@ export async function createRuleAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function deleteRuleAction(form: FormData) {
-  await (await getBooks()).deleteRule(Number(form.get("id")));
+  await (await getFormBooks(form)).deleteRule(Number(form.get("id")));
   refresh();
 }
 
-export async function recategorizeAction() {
-  await (await getBooks()).recategorize();
+export async function recategorizeAction(form: FormData) {
+  await (await getFormBooks(form)).recategorize();
   refresh();
 }
 
 export async function addEventAction(_prev: FormState, form: FormData): Promise<FormState> {
   try {
-    const a = await getActivity();
+    const a = await activity(form);
     const id = await a.addEvent({ date: str(form, "date"), kind: str(form, "kind"), title: str(form, "title"), url: str(form, "url"), notes: str(form, "notes") });
     let msg = "Event logged.";
     const destination = str(form, "trackDestination");
@@ -135,14 +138,14 @@ export async function addEventAction(_prev: FormState, form: FormData): Promise<
 }
 
 export async function deleteEventAction(form: FormData) {
-  await (await getActivity()).deleteEvent(Number(form.get("id")));
+  await (await activity(form)).deleteEvent(Number(form.get("id")));
   refresh();
 }
 
 export async function logMetricAction(_prev: FormState, form: FormData): Promise<FormState> {
   try {
     const metric = str(form, "metric") === "__new" ? str(form, "newMetric") : str(form, "metric");
-    await (await getActivity()).logMetric({ date: str(form, "date"), metric, value: Number(str(form, "value")) });
+    await (await activity(form)).logMetric({ date: str(form, "date"), metric, value: Number(str(form, "value")) });
     refresh();
     return { ok: "Saved." };
   } catch (err) {
@@ -152,7 +155,7 @@ export async function logMetricAction(_prev: FormState, form: FormData): Promise
 
 export async function createLinkAction(_prev: FormState, form: FormData): Promise<FormState> {
   try {
-    const slug = await (await getActivity()).createLink({ destination: str(form, "destination"), slug: str(form, "slug"), eventId: Number(str(form, "eventId")) || null });
+    const slug = await (await activity(form)).createLink({ destination: str(form, "destination"), slug: str(form, "slug"), eventId: Number(str(form, "eventId")) || null });
     refresh();
     return { ok: `Created /go/${slug}` };
   } catch (err) {
@@ -161,6 +164,6 @@ export async function createLinkAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function deleteLinkAction(form: FormData) {
-  await (await getActivity()).deleteLink(Number(form.get("id")));
+  await (await activity(form)).deleteLink(Number(form.get("id")));
   refresh();
 }

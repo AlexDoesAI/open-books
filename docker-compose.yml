@@ -30,6 +30,8 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_ENABLE_GMAIL: ${GOOGLE_ENABLE_GMAIL:-}
       INBOUND_EMAIL_DOMAIN: ${INBOUND_EMAIL_DOMAIN:-}
+      # Turns on the JSON API (see README).
+      API_TOKEN: ${API_TOKEN:-}
       # AI assistant. With ANTHROPIC_API_KEY set it uses Claude; otherwise Ollama.
       AI_PROVIDER: ${AI_PROVIDER:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

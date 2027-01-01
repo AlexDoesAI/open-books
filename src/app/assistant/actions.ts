@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { aiCategorize } from "@/lib/ai/categorizer";
 import { getAi, refreshIndex } from "@/lib/ai/server";
+import { getFormBooks } from "@/lib/server";
 import type { FormState } from "../actions";
 
 export async function rebuildIndexAction(_prev: FormState, form: FormData): Promise<FormState> {
   try {
-    const { knowledge } = await getAi();
+    const { knowledge } = await getAi(await getFormBooks(form));
     if (form.get("reembed") === "on") await knowledge.resetEmbeddings();
     const r = await refreshIndex(knowledge, 90_000);
     const stats = await knowledge.stats();
@@ -20,9 +21,9 @@ export async function rebuildIndexAction(_prev: FormState, form: FormData): Prom
   }
 }
 
-export async function aiCategorizeAction(_prev: FormState): Promise<FormState> {
+export async function aiCategorizeAction(_prev: FormState, form: FormData): Promise<FormState> {
   try {
-    const { books, services } = await getAi();
+    const { books, services } = await getAi(await getFormBooks(form));
     if (!services.provider) return { error: services.reason ?? "AI is not set up." };
     const r = await aiCategorize(books, services.provider, { limit: 100 });
     revalidatePath("/", "layout");
@@ -34,7 +35,7 @@ export async function aiCategorizeAction(_prev: FormState): Promise<FormState> {
 }
 
 export async function deleteConversationAction(form: FormData) {
-  const { assistant } = await getAi();
+  const { assistant } = await getAi(await getFormBooks(form));
   await assistant?.deleteConversation(Number(form.get("id")));
   revalidatePath("/assistant");
 }
