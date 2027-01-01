@@ -116,6 +116,7 @@ Off until you set `API_TOKEN` (or `API_NO_AUTH=1`). Amounts are whole cents: mon
 | `DELETE /api/v1/businesses/{id}` | Only if nothing at all is in it, accounts and rules included |
 | `GET`, `POST …/{id}/accounts` | List with balances; add (`name`, `type`) |
 | `DELETE …/{id}/accounts/{accountId}` | Only if nothing was recorded in it |
+| `PATCH …/{id}/accounts/{accountId}` | Rename (`name`) |
 | `GET …/{id}/transactions` | `from`, `to`, `category`, `account`, `search`, `review=1`, `limit`, `offset` |
 | `POST …/{id}/transactions` | `date`, `description`, `amountCents`, `accountId`, `categoryId`, `notes`. Without a category it is sorted automatically |
 | `GET`, `PATCH`, `DELETE …/{id}/transactions/{txId}` | Change `categoryId` or `notes`; to change an amount, delete and add again |
